@@ -1,3 +1,4 @@
+
 #!/bin/bash
 set -euo pipefail
 
@@ -41,7 +42,7 @@ echo "Checking candidate health..."
 HEALTHY=false
 
 for i in {1..30}; do
-    if curl -fsS "http://localhost:$TEMP_PORT/health"; then
+    if curl -fsS "http://localhost:$TEMP_PORT/health" >/dev/null; then
         HEALTHY=true
         break
     fi
@@ -55,8 +56,6 @@ if [ "$HEALTHY" != "true" ]; then
 fi
 
 echo "Candidate is healthy."
-
-echo "Preserving existing inactive container..."
 
 OLD_EXISTS=false
 
@@ -84,11 +83,22 @@ if ! docker run -d \
     exit 1
 fi
 
-echo "Checking final deployment..."
+echo "Checking final deployment health..."
 
-if ! curl -fsS "http://localhost:$PORT/health"; then
-    echo "Final health check failed."
-    docker rm -f "$CONTAINER"
+HEALTHY=false
+
+for i in {1..30}; do
+    if curl -fsS "http://localhost:$PORT/health" >/dev/null; then
+        HEALTHY=true
+        break
+    fi
+    sleep 2
+done
+
+if [ "$HEALTHY" != "true" ]; then
+    echo "Final health check failed. Restoring previous container."
+
+    docker rm -f "$CONTAINER" || true
 
     if [ "$OLD_EXISTS" = "true" ]; then
         docker rename "$BACKUP_CONTAINER" "$CONTAINER"
@@ -98,11 +108,14 @@ if ! curl -fsS "http://localhost:$PORT/health"; then
     exit 1
 fi
 
+echo "Final application is healthy."
+
 echo "Switching Nginx traffic..."
 
 if ! sudo "$SWITCH_SCRIPT"; then
     echo "Traffic switch failed. Restoring previous container."
-    docker rm -f "$CONTAINER"
+
+    docker rm -f "$CONTAINER" || true
 
     if [ "$OLD_EXISTS" = "true" ]; then
         docker rename "$BACKUP_CONTAINER" "$CONTAINER"
@@ -117,3 +130,4 @@ if [ "$OLD_EXISTS" = "true" ]; then
 fi
 
 echo "Blue-Green deployment completed successfully!"
+
