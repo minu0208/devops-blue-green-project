@@ -27,8 +27,15 @@ BACKUP_CONTAINER="backup-$CONTAINER"
 
 echo "Preparing $ENVIRONMENT deployment..."
 
+# Remove any stale temporary candidate.
 docker rm -f "$TEMP_CONTAINER" 2>/dev/null || true
-docker rm -f "$BACKUP_CONTAINER" 2>/dev/null || true
+
+# Never delete an existing recovery backup.
+if docker container inspect "$BACKUP_CONTAINER" >/dev/null 2>&1; then
+    echo "ERROR: Backup container already exists."
+    echo "Stopping deployment to protect the recovery backup."
+    exit 1
+fi
 
 echo "Starting temporary candidate..."
 
