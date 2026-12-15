@@ -10,20 +10,25 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Building Blue-Green application'
+                echo 'Building Blue application'
+                sh 'docker build -t bluegreen-app:blue ./app'
+
+                echo 'Building Green application'
+                sh 'docker build -t bluegreen-app:green ./app-green'
             }
         }
 
         stage('Test') {
             steps {
-                echo 'Testing application'
+                echo 'Testing stage will be configured next'
             }
         }
 
         stage('Deploy') {
             steps {
-                echo 'Deployment stage'
+                echo 'Deployment stage will be configured next'
             }
         }
     }
 }
+
