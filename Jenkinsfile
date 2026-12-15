@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -22,24 +23,26 @@ pipeline {
             steps {
                 echo 'Testing Blue application'
                 sh '''
-                docker run -d --name blue-test -p 5002:5000 bluegreen-app:blue
-                sleep 5
-                curl -f http://localhost:5002/health
-                docker rm -f blue-test
-        '''
+                    docker run -d --name blue-test -p 5002:5000 bluegreen-app:blue
+                    sleep 5
+                    curl -f http://localhost:5002/health
+                    docker rm -f blue-test
+                '''
 
                 echo 'Testing Green application'
                 sh '''
-                docker run -d --name green-test -p 5003:5000 bluegreen-app:green
-                sleep 5
-                curl -f http://localhost:5003/health
-               docker rm -f green-test
-        '''
-             }
+                    docker run -d --name green-test -p 5003:5000 bluegreen-app:green
+                    sleep 5
+                    curl -f http://localhost:5003/health
+                    docker rm -f green-test
+                '''
+            }
         }
+
         stage('Deploy') {
             steps {
-                echo 'Deployment stage will be configured next'
+                echo 'Starting Blue-Green deployment'
+                sh 'bash scripts/deploy.sh'
             }
         }
     }

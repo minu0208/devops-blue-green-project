@@ -1,0 +1,28 @@
+#!/bin/bash
+set -e
+
+CONFIG="/etc/nginx/sites-available/bluegreen"
+BACKUP=$(mktemp)
+
+cp "$CONFIG" "$BACKUP"
+
+rollback() {
+    echo "Nginx validation failed. Restoring previous configuration."
+    cp "$BACKUP" "$CONFIG"
+    rm -f "$BACKUP"
+}
+
+if ! sed -i 's/server 127.0.0.1:5001;/server 127.0.0.1:5000;/' "$CONFIG"; then
+    rollback
+    exit 1
+fi
+
+if ! /usr/sbin/nginx -t; then
+    rollback
+    exit 1
+fi
+
+/usr/sbin/nginx -s reload
+
+rm -f "$BACKUP"
+echo "Traffic successfully switched to BLUE."
