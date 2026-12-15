@@ -1,11 +1,11 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 NGINX_CONFIG="/etc/nginx/sites-available/bluegreen"
 
 echo "Starting Blue-Green deployment..."
 
-if grep -q "127.0.0.1:5000" "$NGINX_CONFIG"; then
+if grep -q "server 127.0.0.1:5000;" "$NGINX_CONFIG"; then
     ENVIRONMENT="green"
     PORT=5001
     CONTAINER="green-container"
@@ -23,31 +23,42 @@ echo "Deploying to $ENVIRONMENT environment..."
 
 docker rm -f "$CONTAINER" 2>/dev/null || true
 
-docker run -d \
+if ! docker run -d \
     --name "$CONTAINER" \
     --restart unless-stopped \
     -p "$PORT:5000" \
-    "$IMAGE"
+    "$IMAGE"; then
+    echo "Deployment failed. Existing active traffic remains unchanged."
+    exit 1
+fi
 
 echo "Checking application health..."
 
+HEALTHY=false
+
 for i in {1..30}; do
     if curl -fsS "http://localhost:$PORT/health"; then
+        HEALTHY=true
         echo "Health check successful!"
         break
     fi
-
-    if [ "$i" -eq 30 ]; then
-        echo "Deployment failed: health check unsuccessful"
-        docker rm -f "$CONTAINER"
-        exit 1
-    fi
-
     sleep 2
 done
 
+if [ "$HEALTHY" != "true" ]; then
+    echo "Deployment failed. Removing unhealthy container."
+    docker rm -f "$CONTAINER" || true
+    echo "Rollback protection: previous active traffic remains unchanged."
+    exit 1
+fi
+
 echo "Switching Nginx traffic..."
 
-sudo "$SWITCH_SCRIPT"
+if ! sudo "$SWITCH_SCRIPT"; then
+    echo "Traffic switch failed. Removing new deployment."
+    docker rm -f "$CONTAINER" || true
+    echo "Previous active traffic should remain unchanged."
+    exit 1
+fi
 
-echo "Blue-Green deployment completed!"
+echo "Blue-Green deployment completed successfully!"
