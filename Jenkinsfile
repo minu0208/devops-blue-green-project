@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -11,17 +10,13 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Building Blue application'
                 sh 'docker build -t bluegreen-app:blue ./app'
-
-                echo 'Building Green application'
                 sh 'docker build -t bluegreen-app:green ./app-green'
             }
         }
 
         stage('Test') {
             steps {
-                echo 'Testing Blue application'
                 sh '''
                     docker run -d --name blue-test -p 5002:5000 bluegreen-app:blue
                     sleep 5
@@ -29,12 +24,20 @@ pipeline {
                     docker rm -f blue-test
                 '''
 
-                echo 'Testing Green application'
                 sh '''
                     docker run -d --name green-test -p 5003:5000 bluegreen-app:green
                     sleep 5
                     curl -f http://localhost:5003/health
                     docker rm -f green-test
+                '''
+            }
+        }
+
+        stage('Trivy Security Scan') {
+            steps {
+                sh '''
+                    trivy image --exit-code 0 --severity HIGH,CRITICAL bluegreen-app:blue
+                    trivy image --exit-code 0 --severity HIGH,CRITICAL bluegreen-app:green
                 '''
             }
         }
@@ -47,4 +50,3 @@ pipeline {
         }
     }
 }
-
