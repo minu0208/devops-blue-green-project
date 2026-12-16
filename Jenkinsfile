@@ -74,7 +74,7 @@ pipeline {
                         --enableExperimental \
                         --scan /src/requirements.txt \
                         --scan /src/app/requirements.txt \
-                        --format JSON \
+                        --format XML \
                         --out /report \
                         --project SecureFlow \
                         --failOnCVSS 7
